@@ -109,6 +109,28 @@ Pembersihan: setiap kali login berhasil, baris yang sudah lewat
 
 Format & generator hash: [models-and-schema.md §5](models-and-schema.md#5-format-hash-password).
 
+### Membuat hash kata sandi di Zsh
+
+Jalankan perintah berikut di terminal Zsh. Ketika prompt muncul, ketik kata
+sandi lalu tekan Enter; input sengaja tidak ditampilkan. Salin hasil hash ke
+`WEST_ADMIN_PASSWORD_HASH` di `.env`, lalu isi `WEST_ADMIN_EMAIL` dengan email
+yang akan dipakai untuk login. Jangan simpan kata sandi polos di `.env`.
+
+```zsh
+read -rs 'admin_password?Kata sandi Admin: '
+printf '\n'
+printf '%s' "$admin_password" | node -e '
+const { randomBytes, scryptSync } = require("node:crypto");
+const password = require("node:fs").readFileSync(0);
+const salt = randomBytes(16).toString("hex");
+console.log(salt + ":" + scryptSync(password, salt, 64).toString("hex"));
+'
+unset admin_password
+```
+
+Hasilnya berformat `salt:hash` (32 karakter hex, titik dua, 128 karakter
+hex). Buat hash baru jika kata sandi diubah.
+
 ---
 
 ## 5. Jalur legacy berbasis environment

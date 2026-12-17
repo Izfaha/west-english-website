@@ -62,6 +62,10 @@ curl -X POST http://localhost:3000/api/register \
 
 **Catatan perilaku:** voucher yang tidak valid/lewat/kadaluarsa **tidak**
 menggagalkan request — diskon jadi 0 dan `success` tetap `true`.
+Pemeriksaan dan klaim voucher serta penyimpanan pendaftar dilakukan dalam satu
+transaksi. Voucher dikunci saat diperiksa dan hanya diberikan diskonnya jika
+klaim kondisional berhasil, sehingga satu voucher tidak dapat didiskon pada
+lebih dari satu pendaftaran bersamaan.
 
 ---
 

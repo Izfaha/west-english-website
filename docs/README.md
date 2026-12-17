@@ -9,9 +9,9 @@ dipakai agar mudah ditelusuri kembali.
 | [database-design.md](database-design.md) | Desain database: tabel, relasi, index, migrasi | `database/init.sql`, `database/migrations/` |
 | [models-and-schema.md](models-and-schema.md) | Model TypeScript & pemetaan skrip SQL → tipe | `src/lib/admin-data.ts`, `src/lib/admin-auth.ts` |
 | [api.md](api.md) | Semua endpoint, request/response, kode status | `src/app/api/**/route.ts` |
-| [auth.md](auth.md) | Autentikasi admin, sesi, hashing, alur redirect | `src/lib/admin-auth.ts`, `src/app/login/` |
+| [auth.md](auth.md) | Autentikasi admin, sesi, hashing, cara membuat hash kata sandi | `src/lib/admin-auth.ts`, `src/app/login/` |
 | [throttling-pagination-filtering.md](throttling-pagination-filtering.md) | Throttling (rate limit), pagination, filtering | `src/lib/rate-limit.ts`, `src/lib/admin-data.ts` |
-| [unit-testing.md](unit-testing.md) | Unit test (Vitest): perintah, konfigurasi, cakupan 62 test | `vitest.config.mts`, `src/**/*.test.ts` |
+| [unit-testing.md](unit-testing.md) | Unit test (Vitest): perintah, konfigurasi, cakupan test | `vitest.config.mts`, `src/**/*.test.ts` |
 
 ## Peta cepat
 
@@ -22,7 +22,7 @@ src/app/admin/         /admin/*  (dilindungi requireAdmin)
 src/app/api/           4 endpoint REST
 src/lib/               db pool, auth, query admin, rate limit
 database/              init.sql + migrasi
-scripts/seed-demo.mjs  seed data demo & akun admin
+scripts/seed-demo.mjs  seed data demo (tanpa akun admin)
 ```
 
 ## Prasyarat
@@ -38,7 +38,7 @@ yarn install   # dependensi
 yarn dev       # dev server
 yarn build     # build produksi
 yarn lint      # eslint — jalankan sebelum selesai
-yarn test      # vitest run — 6 file / 62 test
+yarn test      # vitest run — 6 file / 64 test
 ```
 
 > **Catatan penting:** di lingkungan dev saat ini port 3000 dilayani container

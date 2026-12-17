@@ -1,7 +1,6 @@
 # Unit Testing
 
-Infra test **sudah ada** dan berjalan: **Vitest 5.1.2** dengan **6 file test /
-62 test — semuanya lulus** (diverifikasi `yarn test`, Nov 2026).
+Infra test **sudah ada**: **Vitest 5.1.2** dengan **6 file test / 64 test**.
 
 ---
 
@@ -19,7 +18,7 @@ yarn test --reporter=verbose   # daftar tiap test
 yarn test admin-data           # hanya file yang cocok pola
 ```
 
-Status pemeriksaan terakhir:
+Baseline pemeriksaan sebelum perubahan keamanan ini (bukan validasi perubahan saat ini):
 
 | Perintah | Status | Cakupan |
 |:---|:---|:---|
@@ -68,7 +67,7 @@ Catatan:
 | `src/app/api/vouchers/generate/route.test.ts` | 10 | `generateCode` (format `WEST-XXXXXXXX`, alfabet tanpa `O/0/I/1`, unik 500 kode), `validExpiry` (format, tanggal tak nyata, tahun < 1000) |
 | `src/app/admin/ui.test.ts` | 9 | `formatCount`, `formatMoney`, `formatDate` (zona Asia/Jakarta, `null`→`—`), `formatDateTime`, `filterUrl` (encoding, `page` opsional) |
 | `src/lib/rate-limit.test.ts` | 8 | `rateLimit` (kuota 10/window, key terpisah, reset 60 dtk via fake timer), `getClientIp` (XFF pertama, trim, fallback `unknown`) |
-| `src/app/api/register/route.test.ts` | 8 | `sanitize` (strip `<>`, trim, max 500), `PRICE_MAP` (6 kombinasi, 2 titik harga), `VALID_LEVELS` (4 level) |
+| `src/app/api/register/route.test.ts` | 10 | `sanitize` (strip `<>`, trim, max 500), `PRICE_MAP` (6 kombinasi, 2 titik harga), `VALID_LEVELS` (4 level), klaim voucher kondisional |
 | `src/app/api/admin/pendaftaran/export/route.test.ts` | 7 | `csvCell` — escaping kutip `""` + **anti CSV injection** (awalan `= + @ -` & kontrol diberi `'`) |
 
 ### Pola yang dipakai
@@ -87,12 +86,12 @@ Catatan:
 |:---|:---|
 | `getAdmin`, `requireAdmin`, `startAdminSession`, `endAdminSession` | baca/tulis `cookies()` Next.js + query DB |
 | `verifyAdminCredentials` | scrypt + query DB (bisa dengan mock pool) |
-| Alur route handler penuh (`POST`/`GET`) | perlu mock `getPool` menyeluruh + mock `cookies()`/`NextRequest` |
+| Alur penuh route handler dan integrasi DB nyata | hanya kasus klaim voucher pada `/api/register` yang diuji dengan mock DB |
 | Halaman server (`page.tsx`, `admin/layout.tsx`) | server component + `redirect()` |
 | Server action `login`/`logout` | gabungan cookies + rate limit + DB |
 | Integrasi DB nyata (schema, FK, migrasi) | butuh compose dev DB terpisah |
 
-Prioritas bila menambah test: (1) validasi & perhitungan `POST /api/register`
+Prioritas bila menambah test: (1) validasi input dan alur error `POST /api/register`
 (terlibat uang), (2) urutan cek `POST /api/validate-voucher`,
 (3) cek 401/415/403/429/400 `POST /api/vouchers/generate`.
 

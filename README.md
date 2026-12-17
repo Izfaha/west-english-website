@@ -38,12 +38,13 @@ NEXT_PUBLIC_ADMIN_WA_NUMBER=6281234567890
 
 ## Portal Admin
 
-Buka `/login` untuk masuk ke Dashboard, Kupon, Data Pendaftaran, dan Log Aktivitas. Semua akun portal memakai role Admin. Data demo menyiapkan dua akun di MariaDB. Akun Admin dari environment tetap didukung.
+Buka `/login` untuk masuk ke Dashboard, Kupon, Data Pendaftaran, dan Log Aktivitas. Semua akun portal memakai role Admin. Akun Admin dikonfigurasi melalui `WEST_ADMIN_EMAIL` dan `WEST_ADMIN_PASSWORD_HASH`; `WEST_ADMIN_NAME` bersifat opsional. Seed demo tidak membuat akun Admin.
 
-1. Buat hash kata sandi dari terminal Bash. Simpan hasilnya di `WEST_ADMIN_PASSWORD_HASH` dalam `.env`.
+1. Buat hash kata sandi dari terminal Zsh. Saat diminta, ketik kata sandi lalu tekan Enter; karakter tidak ditampilkan. Simpan hash yang tercetak di `WEST_ADMIN_PASSWORD_HASH` dalam `.env`.
 
-   ```bash
-   read -rsp 'Kata sandi Admin: ' west_password; printf '\n'
+   ```zsh
+   read -rs 'west_password?Kata sandi Admin: '
+   printf '\n'
    printf '%s' "$west_password" | node -e '
      const { randomBytes, scryptSync } = require("node:crypto");
      const password = require("node:fs").readFileSync(0);
@@ -53,7 +54,7 @@ Buka `/login` untuk masuk ke Dashboard, Kupon, Data Pendaftaran, dan Log Aktivit
    unset west_password
    ```
 
-2. Isi `WEST_ADMIN_EMAIL` dan, jika diperlukan, `WEST_ADMIN_NAME` di `.env`. Restart aplikasi setelah mengubah konfigurasi.
+2. Isi `WEST_ADMIN_EMAIL` dengan email login dan, jika diperlukan, `WEST_ADMIN_NAME` di `.env`. Jangan simpan kata sandi polos; aplikasi memeriksa hash yang dibuat di langkah sebelumnya. Restart aplikasi setelah mengubah konfigurasi.
 3. Jika volume MariaDB sudah ada, jalankan `database/migrations/001_admin.sql` lalu `database/migrations/002_admin_accounts.sql` pada database WEST sebelum login. Sesi lama perlu login ulang setelah migrasi. Database baru mendapat tabel Admin dari `database/init.sql`.
 4. Jalankan aplikasi. Gunakan HTTPS di production agar cookie sesi dapat dikirim browser.
 
@@ -69,12 +70,7 @@ docker compose exec frontend node scripts/seed-demo.mjs
 
 Jika menjalankan Next.js di luar Docker, pakai konfigurasi database lokal dengan `node --env-file=.env scripts/seed-demo.mjs`.
 
-| Email Admin | Kata sandi demo |
-|---|---|
-| `faiz.admin@west.test` | `WestDemoFaiz2026!` |
-| `amel.admin@west.test` | `WestDemoAmel2026!` |
-
-Seed menambah 20 pendaftar dan 30 voucher (15 tersedia, 10 terpakai, 5 kedaluwarsa). Pada database kosong dengan 10 baris per halaman, daftar pendaftar punya 2 halaman dan voucher punya 3 halaman. Seed dapat dijalankan ulang tanpa menggandakan data demo. Jalankan hanya pada database development atau demo terisolasi.
+Seed menambah 20 pendaftar dan 30 voucher (15 tersedia, 10 terpakai, 5 kedaluwarsa), tetapi tidak membuat akun Admin. Konfigurasikan akun Admin memakai langkah di atas. Seed dapat dijalankan ulang tanpa menggandakan data demo. Jalankan hanya pada database development atau demo terisolasi.
 
 ## Menjalankan dengan Docker
 
@@ -113,20 +109,22 @@ Service:
 
 | Service | Container | Port |
 |:---|:---|:---|
-| `frontend` | `west-frontend` | `3000` (image di-build dari `Dockerfile`, mode standalone) |
+| `frontend` | `west-frontend` | `127.0.0.1:3000 → 3000` (hanya loopback host) |
 | `db` | `west-mariadb` | internal only |
-| `phpmyadmin` | `west-phpmyadmin` | `8008 → 80` |
+| `phpmyadmin` | `west-phpmyadmin` | `127.0.0.1:8008 → 80` |
 
 > Compose prod **wajib** punya `DB_PASSWORD` dan `NEXT_PUBLIC_ADMIN_WA_NUMBER` di `.env`, kalau tidak build/start akan gagal.
+> App hanya tersedia melalui loopback host untuk reverse proxy TLS; phpMyAdmin hanya tersedia lokal. Jangan publikasikan port tersebut ke internet.
+> Jika versi production sebelumnya pernah menjalankan seed demo, akun demo yang sudah tersimpan tetap ada di volume DB. Hapus atau ganti kredensial akun tersebut dan cabut sesinya secara manual; deployment ini tidak menghapus data akun secara otomatis.
 
-### 3. Nginx reverse proxy (opsional)
+### 3. Nginx reverse proxy
 
 ```bash
 cd nginx
 docker compose up -d --build
 ```
 
-Menjalankan `west-nginx` di port **80/443** dengan certificate Let's Encrypt (mount `/etc/letsencrypt`). Network `reverse-proxy` harus sudah dibuat external.
+Compose production mengikat app ke loopback host. Reverse proxy yang berjalan di host dapat meneruskan trafik ke `127.0.0.1:3000`. Konfigurasi Nginx dalam container pada folder `nginx/` tidak terhubung otomatis ke binding host ini dan memerlukan setup jaringan tersendiri.
 
 ### Dockerfile
 - database → `database/Dockerfile`

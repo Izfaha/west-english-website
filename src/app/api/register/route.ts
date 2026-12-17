@@ -3,6 +3,14 @@ import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { getPool } from "@/lib/db";
 import { RowDataPacket, ResultSetHeader } from "mysql2";
 
+interface VoucherRow extends RowDataPacket {
+  id: number;
+  expires_at: Date | string | null;
+  is_used: number;
+  discount_1bulan: number;
+  discount_2minggu: number;
+}
+
 export const PRICE_MAP: Record<string, number> = {
   "Kids / Month": 250000,
   "Teenager / Month": 250000,
@@ -66,31 +74,6 @@ export async function POST(req: NextRequest) {
   let discountAmount = 0;
   let voucherId: number | null = null;
 
-  if (voucher_code && typeof voucher_code === "string") {
-    try {
-      const [rows] = await pool.query<RowDataPacket[]>(
-        "SELECT * FROM west_vouchers WHERE code = ? LIMIT 1",
-        [voucher_code.trim().toUpperCase()]
-      );
-
-      if (rows.length > 0) {
-        const voucher = rows[0];
-        const notExpired = !voucher.expires_at || new Date() <= new Date(voucher.expires_at);
-        const notUsed = !voucher.is_used;
-
-        if (notExpired && notUsed) {
-          const isMonth = program.includes("Month");
-          discountAmount = isMonth ? voucher.discount_1bulan : voucher.discount_2minggu;
-          voucherId = voucher.id;
-        }
-      }
-    } catch {
-      // voucher validation failure — proceed without discount
-    }
-  }
-
-  const totalBayar = Math.max(0, basePrice - discountAmount);
-
   const safeName = sanitize(nama);
   const safeJK = sanitize(jenis_kelamin);
   const safeUmur = Math.min(Math.max(Math.floor(umur), 1), 100);
@@ -98,24 +81,65 @@ export async function POST(req: NextRequest) {
   const safeAlamat = sanitize(alamat);
   const safeEmail = sanitize(email);
   const safeWa = sanitize(whatsapp);
-  const safeVoucher = voucher_code ? sanitize(voucher_code).toUpperCase() : null;
+  const safeVoucher = typeof voucher_code === "string" && voucher_code ? sanitize(voucher_code).toUpperCase() : null;
+
+  let connection: Awaited<ReturnType<typeof pool.getConnection>>;
+  try {
+    connection = await pool.getConnection();
+  } catch (error) {
+    console.error("Gagal terhubung ke database pendaftaran", error);
+    return NextResponse.json({ success: false, error: "Gagal menyimpan data pendaftaran" }, { status: 500 });
+  }
 
   try {
-    const [result] = await pool.query<ResultSetHeader>(
+    await connection.beginTransaction();
+
+    if (typeof voucher_code === "string" && voucher_code) {
+      const [rows] = await connection.query<VoucherRow[]>(
+        "SELECT id, expires_at, is_used, discount_1bulan, discount_2minggu FROM west_vouchers WHERE code = ? FOR UPDATE",
+        [voucher_code.trim().toUpperCase()]
+      );
+      const voucher = rows[0];
+      const notExpired = voucher && (!voucher.expires_at || new Date() <= new Date(voucher.expires_at));
+
+      if (voucher && notExpired && !voucher.is_used) {
+        const [claim] = await connection.query<ResultSetHeader>(
+          "UPDATE west_vouchers SET is_used = 1, used_at = NOW() WHERE id = ? AND is_used = 0",
+          [voucher.id]
+        );
+
+        if (claim.affectedRows === 1) {
+          voucherId = voucher.id;
+          const isMonth = program.includes("Month");
+          discountAmount = isMonth ? voucher.discount_1bulan : voucher.discount_2minggu;
+        }
+      }
+    }
+
+    const totalBayar = Math.max(0, basePrice - discountAmount);
+    const [result] = await connection.query<ResultSetHeader>(
       `INSERT INTO west_leads (nama, jenis_kelamin, umur, ttl, alamat, whatsapp, email, program, level, voucher_code, discount_amount, total_bayar, status_bayar)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
       [safeName, safeJK, safeUmur, safeTtl, safeAlamat, safeWa, safeEmail, program, level, safeVoucher, discountAmount, totalBayar]
     );
 
     if (voucherId) {
-      await pool.query(
-        "UPDATE west_vouchers SET is_used = 1, used_by_lead_id = ?, used_at = NOW() WHERE id = ?",
+      const [linkedVoucher] = await connection.query<ResultSetHeader>(
+        "UPDATE west_vouchers SET used_by_lead_id = ? WHERE id = ? AND is_used = 1",
         [result.insertId, voucherId]
       );
+      if (linkedVoucher.affectedRows !== 1) {
+        throw new Error("Voucher claim could not be linked to the registration.");
+      }
     }
 
+    await connection.commit();
     return NextResponse.json({ success: true, total_bayar: totalBayar });
-  } catch {
+  } catch (error) {
+    await connection.rollback();
+    console.error("Gagal menyimpan data pendaftaran", error);
     return NextResponse.json({ success: false, error: "Gagal menyimpan data pendaftaran" }, { status: 500 });
+  } finally {
+    connection.release();
   }
 }

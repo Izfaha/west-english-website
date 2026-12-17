@@ -1,18 +1,17 @@
-import { randomBytes, scryptSync } from "node:crypto";
 import mysql from "mysql2/promise";
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || "db",
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || "west_user",
-  password: process.env.DB_PASSWORD || "west_password",
-  database: process.env.DB_NAME || "west_db",
-});
+const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
+if (!DB_HOST || !DB_USER || !DB_PASSWORD || !DB_NAME) {
+  throw new Error("DB_HOST, DB_USER, DB_PASSWORD, and DB_NAME are required.");
+}
 
-const admins = [
-  ["faiz.admin@west.test", "Faiz", "WestDemoFaiz2026!"],
-  ["amel.admin@west.test", "Amel", "WestDemoAmel2026!"],
-];
+const pool = mysql.createPool({
+  host: DB_HOST,
+  port: Number(DB_PORT) || 3306,
+  user: DB_USER,
+  password: DB_PASSWORD,
+  database: DB_NAME,
+});
 const names = [
   "Nadia Putri Ramadhani", "Rizky Maulana", "Alya Salsabila", "Fajar Aditya",
   "Keisya Maharani", "Dimas Pratama", "Nisa Aulia", "Bayu Saputra",
@@ -26,15 +25,6 @@ try {
   const db = await pool.getConnection();
   try {
     await db.beginTransaction();
-    for (const [email, name, password] of admins) {
-      const salt = randomBytes(16).toString("hex");
-      const hash = `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
-      await db.execute(
-        "INSERT INTO west_admin_accounts (email, name, password_hash) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE id = id",
-        [email, name, hash],
-      );
-    }
-
     const usedLeads = [];
     for (const [index, name] of names.entries()) {
       const number = index + 1;
@@ -76,7 +66,7 @@ try {
       );
     }
     await db.commit();
-    console.log("Data demo siap: 2 Admin, 20 pendaftar, dan 30 voucher.");
+    console.log("Data demo siap: 20 pendaftar dan 30 voucher.");
   } catch (error) {
     await db.rollback();
     throw error;

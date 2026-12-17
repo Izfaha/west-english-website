@@ -17,12 +17,11 @@ services:
       - WEST_ADMIN_EMAIL
       - WEST_ADMIN_PASSWORD_HASH
       - WEST_ADMIN_NAME
-      - ENABLE_DEMO_SEED=true
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     networks: 
       - west-internal-network
   
@@ -36,7 +35,7 @@ services:
       # port harus sama seperti port mariadb 
       - PMA_PORT=${DB_PORT}
     ports:
-      - "8008:80"
+      - "127.0.0.1:8008:80"
     depends_on:
       - db
     networks: 

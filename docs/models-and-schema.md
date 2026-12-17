@@ -151,4 +151,4 @@ Regex validasi di `src/lib/admin-auth.ts`:
 ```
 
 32 + 1 + 128 = **161** — pas dengan panjang kolom.
-Generator hash ada di `scripts/seed-demo.mjs` dan di bagian *Portal Admin* `README.md`.
+Generator hash ada di bagian *Portal Admin* `README.md`.
