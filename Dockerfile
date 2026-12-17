@@ -11,7 +11,9 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# buat argumen
 ARG NEXT_PUBLIC_ADMIN_WA_NUMBER
+# give a value from argumen, value set on compose
 ENV NEXT_PUBLIC_ADMIN_WA_NUMBER=${NEXT_PUBLIC_ADMIN_WA_NUMBER}
 RUN npm run build
 

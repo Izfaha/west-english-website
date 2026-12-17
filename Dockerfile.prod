@@ -1,0 +1,48 @@
+# base image
+FROM node:24-bookworm-slim as deps
+WORKDIR /app
+
+# =============== INSTALL DEPS ===============
+# install deps for next js base on package json and its lock
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# =============== BUILD ===============
+FROM deps as builder
+WORKDIR /app
+# copy /app/node_modules from the result of deps into this /app dir
+COPY --from=deps /app/node_modules ./node_modules
+# copy all project files and folders into container 
+COPY . .
+
+# set env for whatsapp number, value on ENV get from .env
+ARG NEXT_PUBLIC_ADMIN_WA_NUMBER
+ENV NEXT_PUBLIC_ADMIN_WA_NUMBER=${NEXT_PUBLIC_ADMIN_WA_NUMBER}
+
+# build next js project
+RUN npm run build
+
+# --- Di stage builder (atau stage baru khusus seed deps) ---
+FROM deps AS seed-deps
+WORKDIR /seed
+RUN npm init -y && npm install mysql2
+
+# =============== USING DISTROLESS IMAGE ===============
+FROM gcr.io/distroless/nodejs24-debian13:nonroot
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# copy standalone build, static assets and public folder
+COPY --from=builder --chown=nonroot:nonroot /app/.next/standalone ./
+COPY --from=builder --chown=nonroot:nonroot /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+# seeder
+COPY --from=builder /app/scripts ./scripts
+COPY --from=seed-deps /seed/node_modules ./scripts/node_modules
+
+EXPOSE 3000
+
+CMD [ "scripts/entrypoint.mjs" ]
+
